@@ -104,7 +104,7 @@ def parse_config(
                 _clear_and_restart()
                 break
             elif is_different:
-                # Only hot-swappable settings changed, trigger proble filters reload
+                # Only hot-swappable settings changed, trigger probe filters reload
                 HOTSWAP_CALLBACK_NAMESPACE[key](probe_config)
         # staticconf does clear namespaces before reloads, so we do it ourselves
         config_namespace.clear()

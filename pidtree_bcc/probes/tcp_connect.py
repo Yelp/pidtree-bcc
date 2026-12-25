@@ -36,7 +36,7 @@ class TCPConnectProbe(BPFProbe):
             {
                 'pid': event.pid,
                 'proctree': proctree,
-                # We're turning a little-endian insigned long ('<L')
+                # We're turning a little-endian unsigned long ('<L')
                 # representation of the destination address sent from the
                 # kernel to a python `int` and then turning that into a string
                 # representation of an IP address:
