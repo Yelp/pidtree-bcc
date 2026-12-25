@@ -94,7 +94,7 @@ def ip_to_int(network: str) -> int:
 
 
 def int_to_ip(encoded_ip: int) -> str:
-    """ Takes IP in interger representation and makes it human readable
+    """ Takes IP in integer representation and makes it human readable
 
     :param int encoded_ip: integer encoded IP
     :return: dot-notation IP
@@ -127,7 +127,7 @@ def resolve_domain(domain: str) -> List[str]:
 
 def never_crash(func: Callable) -> Callable:
     """ Decorator for Thread targets which ensures the thread keeps
-    running by chatching any exception.
+    running by catching any exception.
     """
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
