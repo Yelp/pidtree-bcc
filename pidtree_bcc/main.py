@@ -133,7 +133,7 @@ def health_and_config_watchdog(
     :param List[Process] probe_workers: list of probe processes
     :param TextIO output_fh: Output file handle
     :param ConfigurationWatcher config_watcher: Watcher for monitoring configuration changes
-    ;param int check_period: how often the checks are run (in seconds)
+    :param int check_period: how often the checks are run (in seconds)
     """
     global EXIT_CODE
     fs_poller = select.poll()

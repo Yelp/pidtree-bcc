@@ -148,7 +148,7 @@ def fetch_remote_configurations(
     :param int interval: seconds to wait between each check
     :param Condition fence: condition object to cause
     :param Dict[str, Tuple[str, Condition]] workload: set of resources to fetch (format: url -> (output_file, ready))
-    :param StopFlagWrapper stop_flag: signal thead to stop
+    :param StopFlagWrapper stop_flag: signal thread to stop
     """
     while not (stop_flag and stop_flag.do_stop):
         # list() prevents dict from changing during the loop
