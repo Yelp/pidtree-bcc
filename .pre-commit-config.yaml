@@ -10,16 +10,15 @@ repos:
     -   id: check-yaml
         args: [--unsafe]  # needing this due to custom YAML syntax
     -   id: debug-statements
-    -   id: double-quote-string-fixer
     -   id: name-tests-test
     -   id: check-added-large-files
     -   id: fix-byte-order-marker
     -   id: requirements-txt-fixer
--   repo: https://github.com/pre-commit/mirrors-autopep8
-    rev: v2.0.4
+-   repo: https://github.com/psf/black
+    rev: 24.8.0
     hooks:
-    -   id: autopep8
-        language_version: python3.10
+    -   id: black
+        args: [--target-version, py310]
 -   repo: https://github.com/pycqa/flake8
     rev: 7.4.1
     hooks:

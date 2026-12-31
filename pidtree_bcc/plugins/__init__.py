@@ -13,24 +13,24 @@ class BasePlugin:
     PROBE_SUPPORT: str | tuple[str, ...] = tuple()
 
     def __init__(self, args: dict[str, Any]):
-        """ Constructor
+        """Constructor
 
         :param dict args: plugin parameters
         """
         self.validate_args(args)
 
     def process(self, event: dict[str, Any]) -> dict[str, Any]:
-        """ Process the `event` dict, add in additional metadata and return a dict
+        """Process the `event` dict, add in additional metadata and return a dict
 
         :param dict event: event dictionary
         :return: processed event dictionary
         """
         raise NotImplementedError(
-            f'Required method `process` has not been implemented by {type(self).__name__}',
+            f"Required method `process` has not been implemented by {type(self).__name__}",
         )
 
     def validate_args(self, args: dict[str, Any]) -> Any:
-        """ Not required, override in inheriting class if you want to use this
+        """Not required, override in inheriting class if you want to use this
 
         :param dict args: plugin parameters
         """
@@ -42,7 +42,7 @@ def load_plugins(
     calling_probe: str,
     extra_plugin_path: str | None = None,
 ) -> list[BasePlugin]:
-    """ Load and configure plugins
+    """Load and configure plugins
 
     :param dict plugin_dict: where the keys are plugin names and the value
                              for each key is another dict of kwargs. Each key
@@ -55,31 +55,38 @@ def load_plugins(
     for plugin_name, plugin_args in plugin_dict.items():
         error: Exception | None = None
         unload_on_init_exception = plugin_args.get(
-            'unload_on_init_exception', False,
+            "unload_on_init_exception",
+            False,
         )
-        if not plugin_args.get('enabled', True):
+        if not plugin_args.get("enabled", True):
             continue
         plugin_packages = [
-            f'{p}.{plugin_name}'
-            for p in (__package__, extra_plugin_path) if p
+            f"{p}.{plugin_name}" for p in (__package__, extra_plugin_path) if p
         ]
         try:
             plugin_class = find_subclass(plugin_packages, BasePlugin)
-            if plugin_class.PROBE_SUPPORT != '*' and calling_probe not in plugin_class.PROBE_SUPPORT:
+            if (
+                plugin_class.PROBE_SUPPORT != "*"
+                and calling_probe not in plugin_class.PROBE_SUPPORT
+            ):
                 raise RuntimeError(
-                    '{} is not among supported probes for plugin {}: {}'
-                    .format(calling_probe, plugin_name, plugin_class.PROBE_SUPPORT),
+                    "{} is not among supported probes for plugin {}: {}".format(
+                        calling_probe,
+                        plugin_name,
+                        plugin_class.PROBE_SUPPORT,
+                    ),
                 )
             plugins.append(plugin_class(plugin_args))
         except ImportError as e:
             error = RuntimeError(
-                'Could not import {}: {}'
-                .format(plugin_packages, e),
+                f"Could not import {plugin_packages}: {e}",
             )
         except StopIteration as e:
             error = RuntimeError(
-                'Could not find plugin class in module {}: {}'
-                .format(plugin_packages, e),
+                "Could not find plugin class in module {}: {}".format(
+                    plugin_packages,
+                    e,
+                ),
             )
         except Exception as e:
             error = e

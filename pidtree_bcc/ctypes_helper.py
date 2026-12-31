@@ -1,7 +1,3 @@
-"""
-Some utilities instrumenting ctypes declaration to make them more
-"object-oriented friendly", mostly to facilitate testing.
-"""
 from __future__ import annotations
 
 import ctypes
@@ -10,7 +6,7 @@ from typing import cast
 
 
 class ComparableCtStructure(ctypes.Structure):
-    """ Just a wrapper for ctypes structs, but comparable and printable """
+    """Just a wrapper for ctypes structs, but comparable and printable"""
 
     def __eq__(self, other: object) -> bool:
         for field in self._fields_:
@@ -19,21 +15,25 @@ class ComparableCtStructure(ctypes.Structure):
         return True
 
     def __hash__(self) -> int:
-        return reduce(lambda a, b: a ^ b, (hash(getattr(self, field[0])) for field in self._fields_), 0)
+        return reduce(
+            lambda a, b: a ^ b,
+            (hash(getattr(self, field[0])) for field in self._fields_),
+            0,
+        )
 
     def __ne__(self, other: object) -> bool:
         return not self.__eq__(other)
 
     def __repr__(self) -> str:
-        fields = (f'{field[0]}={getattr(self, field[0])}' for field in self._fields_)
-        return '{}({})'.format(self.__class__.__name__, ', '.join(fields))
+        fields = (f"{field[0]}={getattr(self, field[0])}" for field in self._fields_)
+        return "{}({})".format(self.__class__.__name__, ", ".join(fields))
 
 
 def create_comparable_array_type(
     size: int,
     element_type: type[ctypes.Structure],
 ) -> type[ctypes.Array[ctypes.Structure]]:
-    """ Create instrumented ctypes array type to allow comparisons (and prints nicely)
+    """Create instrumented ctypes array type to allow comparisons (and prints nicely)
 
     :param int size: size of the array
     :param ctypes._CData element_type: Ctype of the array elements
@@ -41,7 +41,8 @@ def create_comparable_array_type(
     """
 
     def repr_method(self: ComparableCtStructure) -> str:
-        return '{}({})'.format(self.__class__.__name__, ', '.join(str(e) for e in self))  # type: ignore[attr-defined]
+        elems = ", ".join(str(e) for e in self)  # type: ignore[attr-defined]
+        return f"{self.__class__.__name__}({elems})"
 
     def eq_method(self: ComparableCtStructure, other: object) -> bool:
         _other = cast(ComparableCtStructure, other)

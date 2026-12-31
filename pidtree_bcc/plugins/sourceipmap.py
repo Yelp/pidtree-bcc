@@ -10,7 +10,7 @@ from pidtree_bcc.plugins import BasePlugin
 
 
 def hosts_loader(filename: str) -> dict[str, str]:
-    """ Loads host mapping file
+    """Loads host mapping file
 
     :param str filename: path to file
     :return: mapping as dictionary
@@ -18,17 +18,21 @@ def hosts_loader(filename: str) -> dict[str, str]:
     return_dict = {}
     with open(filename) as mapfile:
         lines = [
-            line.strip() for line in mapfile
-            if not line.startswith('#') and line.strip() != ''
+            line.strip()
+            for line in mapfile
+            if not line.startswith("#") and line.strip() != ""
         ]
     for line in lines:
         splitline = line.split()
-        return_dict[splitline[0]] = ' '.join(splitline[1:])
+        return_dict[splitline[0]] = " ".join(splitline[1:])
     return return_dict
 
 
-def build_configuration(filename: str, namespace: str) -> staticconf.config.ConfigurationWatcher:
-    """ Create configuration watcher for host mapping files
+def build_configuration(
+    filename: str,
+    namespace: str,
+) -> staticconf.config.ConfigurationWatcher:
+    """Create configuration watcher for host mapping files
 
     :param str filename: path to file
     :param str namespace: configuration namespace
@@ -50,16 +54,16 @@ def build_configuration(filename: str, namespace: str) -> staticconf.config.Conf
 
 
 class Sourceipmap(BasePlugin):
-    """ Plugin for mapping source ip to a name """
+    """Plugin for mapping source ip to a name"""
 
-    PROBE_SUPPORT = ('tcp_connect',)
+    PROBE_SUPPORT = ("tcp_connect",)
 
     def __init__(self, args: dict[str, Any]) -> None:
         super().__init__(args)
         self.hosts_dict: dict[str, str] = {}
         self.config_watchers: list[staticconf.config.ConfigurationWatcher] = []
-        self.attribute_key = args.get('attribute_key', 'source_host')
-        for hostfile in args['hostfiles']:
+        self.attribute_key = args.get("attribute_key", "source_host")
+        for hostfile in args["hostfiles"]:
             self.config_watchers.append(
                 build_configuration(hostfile, __name__),
             )
@@ -68,15 +72,15 @@ class Sourceipmap(BasePlugin):
         self.config = staticconf.NamespaceReaders(__name__)  # type: ignore[attr-defined]
 
     def process(self, event: dict[str, Any]) -> dict[str, Any]:
-        saddr = event.get('saddr', None)
+        saddr = event.get("saddr", None)
         for config_watcher in self.config_watchers:
             config_watcher.reload_if_changed()
         if saddr is not None:
-            event[self.attribute_key] = self.config.read_string(saddr, '')
+            event[self.attribute_key] = self.config.read_string(saddr, "")
         return event
 
     def validate_args(self, args: dict[str, Any]) -> None:
-        hostfiles = args.get('hostfiles', None)
+        hostfiles = args.get("hostfiles", None)
         if hostfiles is None:
             raise RuntimeError(
                 "'hostfiles' option not supplied to sourceipmap plugin",
