@@ -1,4 +1,7 @@
 coverage
-pre-commit<2.0.0
+mypy
+pre-commit
 pytest
 requirements-tools
+types-psutil
+types-pyyaml

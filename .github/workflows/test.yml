@@ -5,10 +5,10 @@ on:
 
 jobs:
   unit_test:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     strategy:
       matrix:
-        python-version: ['3.10']
+        python-version: ['3.14']
     steps:
       - uses: actions/checkout@v2
       - name: Setup Python ${{ matrix.python-version }}
@@ -17,19 +17,19 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Install tox
         run: |
-          sudo pip3 install -r requirements-bootstrap.txt
+          sudo pip3 install --ignore-installed -r requirements-bootstrap.txt
           sudo pip3 install tox tox-gh-actions
       - name: Test with tox
         run: tox
   itests:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v2
       - name: Setup environment
         run: |
           sudo apt-get update && sudo apt-get install -y netcat-traditional
           sudo update-alternatives --set nc /bin/nc.traditional
-          sudo pip3 install -r requirements-bootstrap.txt
+          sudo pip3 install --ignore-installed -r requirements-bootstrap.txt
           sudo pip3 install tox
       - name: Run all tests
         run: sudo make test-all

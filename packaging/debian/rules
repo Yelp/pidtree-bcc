@@ -1,30 +1,15 @@
 #!/usr/bin/make -f
 # -*- makefile -*-
 
-ifeq ($(shell (. /etc/lsb-release && dpkg --compare-versions $$DISTRIB_RELEASE "ge" "22.04" && echo yes || echo no)),yes)
-    # upstream BCC libraries are new enough on jammy (0.18 at the time of writing), and we are not building them from source anymore
-    python_bcc = python3-bpfcc
-else
-    python_bcc = python3-bcc
-endif
-
-ifeq ($(shell (. /etc/lsb-release && dpkg --compare-versions $$DISTRIB_RELEASE "le" "18.04" && echo yes || echo no)),yes)
-    # bionic does not support newer pip/setuptools
-    requirements_bootstrap = -rrequirements-bootstrap-bionic.txt
-else
-    requirements_bootstrap = -rrequirements-bootstrap.txt
-endif
-
 # for some $reason this prevents virtualenv to spit a bunch of errors
 export VIRTUALENV_NO_PERIODIC_UPDATE = true
-
 export DH_VIRTUALENV_INSTALL_ROOT = /opt/venvs
 
 %:
 	dh $@ --with python-virtualenv
 
 override_dh_gencontrol:
-	dh_gencontrol -- -VpythonBCC:Depends="$(python_bcc)"
+	dh_gencontrol -- -VpythonBCC:Depends="python3-bpfcc"
 
 override_dh_virtualenv:
-	dh_virtualenv --python python3 --use-system-packages --no-test --preinstall=$(requirements_bootstrap)
+	dh_virtualenv --python python3 --use-system-packages --no-test --preinstall=-rrequirements-bootstrap.txt
