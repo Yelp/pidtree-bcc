@@ -1,11 +1,13 @@
+from __future__ import annotations
+
 import logging
+from collections.abc import Callable
+from collections.abc import Generator
+from collections.abc import Iterable
 from functools import partial
 from multiprocessing import SimpleQueue
-from typing import Generator
-from typing import Iterable
-from typing import List
-from typing import Optional
-from typing import Tuple
+from typing import Any
+from typing import cast
 
 import staticconf.config
 import yaml
@@ -29,32 +31,32 @@ NON_PROBE_NAMESPACES = (DEFAULT_NAMESPACE, HOTSWAP_CALLBACK_NAMESPACE.name, LOAD
 
 
 @never_crash
-def _forward_config_change(queue: SimpleQueue, config_data: dict):
+def _forward_config_change(queue: SimpleQueue[Any], config_data: dict[str, Any]) -> None:
     queue.put(config_data)
 
 
-def _non_hotswap_settings(config_data: dict) -> dict:
+def _non_hotswap_settings(config_data: dict[str, Any]) -> dict[str, Any]:
     return {
         k: v for k, v in config_data.items()
         if k not in HOT_SWAPPABLE_SETTINGS
     }
 
 
-def _get_probe_namespaces() -> Generator[ConfigNamespace, None, None]:
+def _get_probe_namespaces() -> Generator[ConfigNamespace]:
     """ Enumerate probe configuration namespaces """
     # list() is used to avoid `RuntimeError: dictionary changed size during iteration`
-    for namespace in list(get_namespaces_from_names(None, all_names=True)):
+    for namespace in list(get_namespaces_from_names('', all_names=True)):
         if namespace.name not in NON_PROBE_NAMESPACES:
             yield namespace
 
 
-def _clear_and_restart():
+def _clear_and_restart() -> None:
     """ Clear staticconf namespaces and restart """
     reset_config_state()
     self_restart()
 
 
-def _drop_namespaces(names: Iterable[str]):
+def _drop_namespaces(names: Iterable[str]) -> None:
     """ Deletes configuration namespaces from staticconf
 
     :param Iterable[str] names: namespaces to drop
@@ -66,8 +68,8 @@ def _drop_namespaces(names: Iterable[str]):
 def parse_config(
     config_file: str,
     watch_config: bool = False,
-    stop_flag: Optional[StopFlagWrapper] = None,
-) -> List[str]:
+    stop_flag: StopFlagWrapper | None = None,
+) -> list[str]:
     """ Parses yaml config file (if indicated)
 
     :param str config_file: config file path
@@ -76,7 +78,7 @@ def parse_config(
     """
     loader, included_files = FileIncludeLoader.get_loader_instance(stop_flag)
     with open(config_file) as f:
-        config_data = yaml.load(f, Loader=loader)
+        config_data = yaml.load(f, Loader=cast(type[yaml.Loader], loader))
     included_files = sorted({config_file, *included_files})
     config_probe_names = {key for key in config_data if not key.startswith('_')}
     current_probe_names = {ns.name for ns in _get_probe_namespaces()}
@@ -117,8 +119,8 @@ def setup_config(
     config_file: str,
     watch_config: bool = False,
     min_watch_interval: int = 60,
-    stop_flag: Optional[StopFlagWrapper] = None,
-) -> Optional[ConfigurationWatcher]:
+    stop_flag: StopFlagWrapper | None = None,
+) -> ConfigurationWatcher | None:
     """ Load and setup configuration file
 
     :param str config_file: config file path
@@ -130,14 +132,14 @@ def setup_config(
     config_loader = partial(parse_config, config_file, watch_config, stop_flag=stop_flag)
     filenames = config_loader()
     watcher = ConfigurationWatcher(
-        config_loader=config_loader,
+        config_loader=cast(Callable[[], dict[str, Any]], config_loader),
         filenames=filenames,
         min_interval=min_watch_interval,
     ) if watch_config else None
     return watcher
 
 
-def enumerate_probe_configs() -> Generator[Tuple[str, dict, Optional[SimpleQueue]], None, None]:
+def enumerate_probe_configs() -> Generator[tuple[str, dict[str, Any], SimpleQueue[Any] | None]]:
     """ List loaded probe configurations
 
     :return: tuple of probe name, configuration data, and optionally the queue for change notifications
@@ -149,7 +151,7 @@ def enumerate_probe_configs() -> Generator[Tuple[str, dict, Optional[SimpleQueue
         yield namespace.name, curr_values, change_queue
 
 
-def reset_config_state():
+def reset_config_state() -> None:
     """ Reset all configuration namespaces """
-    for namespace in get_namespaces_from_names(None, all_names=True):
+    for namespace in get_namespaces_from_names('', all_names=True):
         namespace.clear()

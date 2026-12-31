@@ -1,9 +1,10 @@
+from __future__ import annotations
+
 import time
 import traceback
 from collections import namedtuple
 from threading import Lock
 from typing import Any
-from typing import Union
 
 from pidtree_bcc.probes import BPFProbe
 from pidtree_bcc.utils import crawl_process_tree
@@ -12,7 +13,7 @@ from pidtree_bcc.utils import ip_to_int
 from pidtree_bcc.utils import never_crash
 
 
-SessionEventWrapper = namedtuple('SessionEndEvent', ('type', 'sock_pointer'))
+SessionEventWrapper = namedtuple('SessionEventWrapper', ('type', 'sock_pointer'))
 
 
 class UDPSessionProbe(BPFProbe):
@@ -31,10 +32,10 @@ class UDPSessionProbe(BPFProbe):
     SESSION_CONTINUE = 2
     SESSION_END = 3
 
-    def build_probe_config(self, probe_config: dict, hotswap_only: bool = False) -> dict:
+    def build_probe_config(self, probe_config: dict[str, Any], hotswap_only: bool = False) -> dict[str, Any]:
         config = super().build_probe_config(probe_config, hotswap_only=hotswap_only)
         if not hotswap_only:
-            self.session_tracking = {}
+            self.session_tracking: dict[Any, dict[str, Any]] = {}
             self.thread_lock = Lock()
             self.SIDECARS.append((
                 self._session_expiration_worker,
@@ -42,7 +43,7 @@ class UDPSessionProbe(BPFProbe):
             ))
         return config
 
-    def enrich_event(self, event: Any) -> Union[dict, None]:
+    def enrich_event(self, event: Any) -> dict[str, Any]:
         """ Parses UDP session event and adds process tree data
 
         :param Any event: BPF event
@@ -51,7 +52,7 @@ class UDPSessionProbe(BPFProbe):
         with self.thread_lock:
             return self._enrich_event_impl(event)
 
-    def _enrich_event_impl(self, event: Any) -> Union[dict, None]:
+    def _enrich_event_impl(self, event: Any) -> dict[str, Any]:
         """ Actual `enrich_event` implementation, separated for cleaner thread locking code """
         now = time.monotonic()
         sock_key = event.sock_pointer
@@ -91,9 +92,10 @@ class UDPSessionProbe(BPFProbe):
                     for addr_port, begin_count in session_data['destinations'].items()
                 ]
                 return self.enrich_container_name(event, session_data)
+        return {}
 
     @never_crash
-    def _session_expiration_worker(self, session_max_duration: int):
+    def _session_expiration_worker(self, session_max_duration: int) -> None:
         """ Handler function for session expiration thread.
         Removes from tracking sessions older than the specified max duration
 

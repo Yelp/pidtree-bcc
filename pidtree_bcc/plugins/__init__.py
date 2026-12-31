@@ -1,5 +1,7 @@
+from __future__ import annotations
+
 import logging
-from typing import List
+from typing import Any
 
 from pidtree_bcc.utils import find_subclass
 
@@ -8,26 +10,26 @@ class BasePlugin:
 
     # Specifies which probes are compatible with the plugin
     # Set to "*" to allow all probes
-    PROBE_SUPPORT = tuple()
+    PROBE_SUPPORT: str | tuple[str, ...] = tuple()
 
-    def __init__(self, args: dict):
+    def __init__(self, args: dict[str, Any]):
         """ Constructor
 
         :param dict args: plugin parameters
         """
         self.validate_args(args)
 
-    def process(self, event: dict) -> dict:
+    def process(self, event: dict[str, Any]) -> dict[str, Any]:
         """ Process the `event` dict, add in additional metadata and return a dict
 
         :param dict event: event dictionary
         :return: processed event dictionary
         """
         raise NotImplementedError(
-            'Required method `process` has not been implemented by {}'.format(self.__name__),
+            f'Required method `process` has not been implemented by {type(self).__name__}',
         )
 
-    def validate_args(self, args: dict):
+    def validate_args(self, args: dict[str, Any]) -> Any:
         """ Not required, override in inheriting class if you want to use this
 
         :param dict args: plugin parameters
@@ -35,7 +37,11 @@ class BasePlugin:
         pass
 
 
-def load_plugins(plugin_dict: dict, calling_probe: str, extra_plugin_path: str = None) -> List[BasePlugin]:
+def load_plugins(
+    plugin_dict: dict[str, Any],
+    calling_probe: str,
+    extra_plugin_path: str | None = None,
+) -> list[BasePlugin]:
     """ Load and configure plugins
 
     :param dict plugin_dict: where the keys are plugin names and the value
@@ -45,16 +51,16 @@ def load_plugins(plugin_dict: dict, calling_probe: str, extra_plugin_path: str =
     :param str extra_plugin_path: (optional) extra package path where to look for plugins
     :return: list of loaded plugins
     """
-    plugins = []
+    plugins: list[BasePlugin] = []
     for plugin_name, plugin_args in plugin_dict.items():
-        error = None
+        error: Exception | None = None
         unload_on_init_exception = plugin_args.get(
             'unload_on_init_exception', False,
         )
         if not plugin_args.get('enabled', True):
             continue
         plugin_packages = [
-            '{}.{}'.format(p, plugin_name)
+            f'{p}.{plugin_name}'
             for p in (__package__, extra_plugin_path) if p
         ]
         try:

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import functools
 import importlib
 import inspect
@@ -8,22 +10,25 @@ import signal
 import socket
 import struct
 import sys
-from typing import Callable
-from typing import List
+from collections.abc import Callable
+from typing import Any
+from typing import cast
 from typing import TextIO
-from typing import Type
-from typing import Union
+from typing import TypeVar
 
 import psutil
 
+TRet = TypeVar('TRet')
+T = TypeVar('T')
 
-def crawl_process_tree(pid: int) -> List[dict]:
+
+def crawl_process_tree(pid: int) -> list[dict[str, str | int]]:
     """ Takes a process and returns all process ancestry until the ppid is 0
 
     :param int pid: child process ID
     :return: yields dicts with pid, cmdline and username navigating up the tree
     """
-    result = []
+    result: list[dict[str, str | int]] = []
     while True:
         if pid == 0:
             break
@@ -39,7 +44,7 @@ def crawl_process_tree(pid: int) -> List[dict]:
     return result
 
 
-def smart_open(filename: str = None, mode: str = 'r') -> TextIO:
+def smart_open(filename: str | None = None, mode: str = 'r') -> TextIO:
     """ File OR stdout open
 
     :param str filename: filename
@@ -47,12 +52,12 @@ def smart_open(filename: str = None, mode: str = 'r') -> TextIO:
     :return: file handle object
     """
     if filename and filename != '-':
-        return open(filename, mode)
+        return cast(TextIO, open(filename, mode))
     else:
         return sys.stdout
 
 
-def find_subclass(module_path: Union[str, List[str]], base_class: Type) -> Type:
+def find_subclass(module_path: str | list[str], base_class: type[T]) -> type[T]:
     """ Get child class from module
 
     :param Union[str, List[str]] module_path: module path or list of paths in dot-notation
@@ -108,10 +113,10 @@ def netmask_to_prefixlen(netmask: str) -> int:
     :param str netmask: IP netmask (e.g. 255.255.0.0)
     :return: prefix length
     """
-    return ipaddress.ip_network('0.0.0.0/{}'.format(netmask)).prefixlen
+    return ipaddress.ip_network(f'0.0.0.0/{netmask}').prefixlen
 
 
-def resolve_domain(domain: str) -> List[str]:
+def resolve_domain(domain: str) -> list[str]:
     """ Resolve domain name. Never raises errors.
 
     :param str domain: domain name
@@ -125,37 +130,35 @@ def resolve_domain(domain: str) -> List[str]:
     return []
 
 
-def never_crash(func: Callable) -> Callable:
+def never_crash(func: Callable[..., TRet]) -> Callable[..., TRet]:
     """ Decorator for Thread targets which ensures the thread keeps
     running by catching any exception.
     """
     @functools.wraps(func)
-    def wrapper(*args, **kwargs):
+    def wrapper(*args: Any, **kwargs: Any) -> TRet:
         while True:
             try:
                 return func(*args, **kwargs)
             except Exception as e:
-                logging.error('Error executing {}: {}'.format(func.__name__, e))
+                logging.error(f'Error executing {func.__name__}: {e}')
     return wrapper
 
 
-def get_network_namespace(pid: int = None) -> int:
+def get_network_namespace(pid: int | None = None) -> int | None:
     """ Get network namespace identifier
 
     :param int pid: process ID (if not provided selects calling process)
     :return: network namespace inum
     """
-    if not pid:
-        pid = 'self'
     try:
-        ns_link = str(os.readlink('/proc/{}/ns/net'.format(pid)))
+        ns_link = str(os.readlink(f'/proc/{pid or "self"}/ns/net'))
         # format will be "net:[<inum>]"
         return int(ns_link.strip()[5:-1])
     except Exception:
         return None
 
 
-def self_restart():
+def self_restart() -> None:
     """ Causes pidtree-bcc to restart itself """
     os.kill(os.getpid(), signal.SIGHUP)
 
@@ -172,8 +175,8 @@ def round_nearest_multiple(value: int, factor: int, headroom: int = 0) -> int:
 
 
 class StopFlagWrapper:
-    def __init__(self):
+    def __init__(self) -> None:
         self.do_stop = False
 
-    def stop(self):
+    def stop(self) -> None:
         self.do_stop = True

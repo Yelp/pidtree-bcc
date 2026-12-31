@@ -1,12 +1,12 @@
+from __future__ import annotations
+
 import ctypes
 import enum
 from collections import namedtuple
+from collections.abc import Iterable
 from itertools import chain
 from typing import Any
-from typing import Iterable
-from typing import List
-from typing import Set
-from typing import Union
+from typing import TypedDict
 
 from pidtree_bcc.ctypes_helper import ComparableCtStructure
 from pidtree_bcc.ctypes_helper import create_comparable_array_type
@@ -19,9 +19,16 @@ NET_FILTER_MAX_PORT_RANGES = 8
 IpPortFilter = namedtuple('IpPortFilter', ('subnet', 'netmask', 'except_ports', 'include_ports'))
 
 
+class NetFilterConf(TypedDict, total=False):
+    network: str
+    network_mask: str
+    except_ports: list[int]
+    include_ports: list[int]
+
+
 class NetFilter:
 
-    def __init__(self, filters: List[dict]):
+    def __init__(self, filters: list[NetFilterConf]) -> None:
         """ Constructor
 
         :param List[dict] filters: list of IP-ports filters. Format:
@@ -41,7 +48,7 @@ class NetFilter:
             ) for f in filters
         ]
 
-    def is_filtered(self, ip_address: Union[int, str], port: int) -> bool:
+    def is_filtered(self, ip_address: int | str, port: int) -> bool:
         """ Check if IP-port combination is filtered
 
         :param Union[int, str] ip_address: IP address in integer or string form
@@ -67,7 +74,7 @@ class CPortRange(ComparableCtStructure):
     ]
 
     @classmethod
-    def from_conf_value(cls, val: Union[int, str]) -> 'CPortRange':
+    def from_conf_value(cls, val: int | str) -> CPortRange:
         lower, upper = (
             map(int, val.split('-'))
             if isinstance(val, str) and '-' in val
@@ -83,7 +90,7 @@ class CFilterKey(ComparableCtStructure):
     ]
 
     @classmethod
-    def from_network_definition(cls, netmask: str, ip: str):
+    def from_network_definition(cls, netmask: str, ip: str) -> CFilterKey:
         """ Normalize data according to prefix length to avoid equivalent keys
         with different representations.
 
@@ -117,7 +124,7 @@ def port_range_mapper(port_range: str) -> Iterable[int]:
     return range(max(1, from_p), min(65535, to_p + 1))
 
 
-def load_filters_into_map(filters: List[dict], ebpf_map: Any, do_diff: bool = False):
+def load_filters_into_map(filters: list[dict[str, Any]], ebpf_map: Any, do_diff: bool = False) -> None:
     """ Loads network filters into a eBPF map. The map is expected to be a trie
     with prefix as they key and net_filter_val_t as elements, according to the
     type definitions in the `net_filter_trie_init` macro in `utils.j2`.
@@ -167,11 +174,11 @@ def load_filters_into_map(filters: List[dict], ebpf_map: Any, do_diff: bool = Fa
 
 
 def load_port_filters_into_map(
-    filters: List[Union[int, str]],
+    filters: list[int | str],
     mode: PortFilterMode,
     ebpf_map: Any,
     do_diff: bool = False,
-):
+) -> None:
     """ Loads global port filters into eBPF array map.
     The map must be a BPF array with allocated space to fit all the possible TCP/UDP ports (2^16).
 
@@ -185,7 +192,7 @@ def load_port_filters_into_map(
     :param bool do_diff: diff input with existing values, removing excess entries
     """
     if mode not in (PortFilterMode.include, PortFilterMode.exclude):
-        raise ValueError('Invalid global port filtering mode: {}'.format(mode))
+        raise ValueError(f'Invalid global port filtering mode: {mode}')
     current_state = set((k.value for k, v in ebpf_map.items() if v.value > 0 and k.value > 0) if do_diff else [])
     portset = set(
         chain.from_iterable(
@@ -204,7 +211,7 @@ def load_port_filters_into_map(
     ebpf_map[ctypes.c_int(0)] = ctypes.c_uint8(mode.value)
 
 
-def load_intset_into_map(intset: Set[int], ebpf_map: Any, do_diff: bool = False, delete: bool = False):
+def load_intset_into_map(intset: set[int], ebpf_map: Any, do_diff: bool = False, delete: bool = False) -> None:
     """ Loads set of int values into eBPF map
 
     :param Set[int] intset: input values
@@ -223,10 +230,10 @@ def load_intset_into_map(intset: Set[int], ebpf_map: Any, do_diff: bool = False,
         del ebpf_map[ctypes.c_int(val)]
 
 
-def generate_filters_from_dns(domains: List[str]) -> List[dict]:
+def generate_filters_from_dns(domains: Iterable[str]) -> list[NetFilterConf]:
     """ Generate network filters from domain names
 
-    :param List[str] domains: list of domains
+    :param Iterable[str] domains: collection of domains
     :return: list of filter configs
     """
     return [

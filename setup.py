@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import re
 
 import setuptools
@@ -11,8 +13,8 @@ with open('pidtree_bcc/__init__.py') as fh:
 setuptools.setup(
     name='pidtree-bcc',
     version=version,
-    author='Matt Carroll',
-    author_email='mattc@yelp.com',
+    author='Yelp Security Team',
+    author_email='team-security@yelp.com',
     description='eBPF-based intrusion detection and audit logging',
     long_description=long_description,
     long_description_content_type='text/markdown',

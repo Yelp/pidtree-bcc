@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import traceback
 from typing import Any
 
@@ -19,7 +21,7 @@ class TCPConnectProbe(BPFProbe):
     }
     USES_DYNAMIC_FILTERS = True
 
-    def enrich_event(self, event: Any) -> dict:
+    def enrich_event(self, event: Any) -> dict[str, Any]:
         """ Parses TCP connect event and adds process tree data
 
         :param Any event: BPF event

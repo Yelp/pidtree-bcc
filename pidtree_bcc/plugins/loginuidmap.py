@@ -1,6 +1,8 @@
+from __future__ import annotations
+
 import logging
 import pwd
-from typing import Tuple
+from typing import Any
 
 from pidtree_bcc.plugins import BasePlugin
 
@@ -11,15 +13,15 @@ class LoginuidMap(BasePlugin):
     PROBE_SUPPORT = ('tcp_connect', 'net_listen')
     NO_LOGINUID = 4294967295  # unsigned -1
 
-    def __init__(self, args: dict):
+    def __init__(self, args: dict[str, Any]):
         super().__init__(args)
-        self.process = (
+        self.process = (  # type: ignore[method-assign]
             self._process_tl
             if args.get('top_level', False)
             else self._process_pt
         )
 
-    def _process_tl(self, event: dict) -> dict:
+    def _process_tl(self, event: dict[str, Any]) -> dict[str, Any]:
         """ Adds loginuid info for the child process """
         loginuid, username = self._get_loginuid(event['pid'])
         if loginuid is not None:
@@ -27,7 +29,7 @@ class LoginuidMap(BasePlugin):
             event['loginname'] = username
         return event
 
-    def _process_pt(self, event: dict) -> dict:
+    def _process_pt(self, event: dict[str, Any]) -> dict[str, Any]:
         """ Adds loginuid info to the process tree """
         for proc in event['proctree']:  # proctree is sorted from leaf to root
             if proc['pid'] == 1:
@@ -39,18 +41,18 @@ class LoginuidMap(BasePlugin):
         return event
 
     @staticmethod
-    def _get_loginuid(pid: int) -> Tuple[int, str]:
+    def _get_loginuid(pid: int) -> tuple[int | None, str | None]:
         """ Given a PID get loginuid and corresponding username
 
         :param int pid: process ID:
         :return: loginuid and username
         """
         try:
-            with open('/proc/{}/loginuid'.format(pid)) as f:
+            with open(f'/proc/{pid}/loginuid') as f:
                 loginuid = int(f.read().strip())
             if loginuid == LoginuidMap.NO_LOGINUID:
                 return None, None
             return loginuid, pwd.getpwuid(loginuid).pw_name
         except Exception as e:
-            logging.error('Error fetching loginuid: {}'.format(e))
+            logging.error(f'Error fetching loginuid: {e}')
         return None, None

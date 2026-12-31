@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import ctypes
 from unittest.mock import MagicMock
 from unittest.mock import patch

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
@@ -17,12 +19,12 @@ def test_udp_session_enrich_event(mock_time, mock_crawl):
         {'pid': 50, 'cmdline': 'bash', 'username': 'foo'},
         {'pid': 1, 'cmdline': 'init', 'username': 'root'},
     ]
-    assert probe.enrich_event(
+    assert not probe.enrich_event(
         MagicMock(type=1, pid=123, sock_pointer=1, daddr=168430090, dport=1337),
-    ) is None
-    assert probe.enrich_event(
+    )
+    assert not probe.enrich_event(
         MagicMock(type=2, pid=123, sock_pointer=1, daddr=16777343, dport=1337),
-    ) is None
+    )
     assert probe.enrich_event(
         MagicMock(type=3, pid=123, sock_pointer=1),
     ) == {

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import hashlib
 import logging
 import os
@@ -10,12 +12,7 @@ from threading import Condition
 from threading import Thread
 from typing import Any
 from typing import AnyStr
-from typing import Dict
 from typing import IO
-from typing import List
-from typing import Optional
-from typing import Tuple
-from typing import Union
 from urllib import request
 
 import yaml
@@ -35,17 +32,17 @@ class FileIncludeLoader(yaml.SafeLoader):
     REMOTE_FETCH_INTERVAL_SECONDS = 60 * 60
     REMOTE_FETCH_MAX_WAIT_SECONDS = 20
 
-    remote_fetcher: Optional[Thread] = None
-    remote_fetcher_outdir: Optional[str] = None
-    remote_fetcher_fence: Optional[Condition] = None
-    remote_fetch_workload: Dict[str, Tuple[str, Condition]] = {}
+    remote_fetcher: Thread | None = None
+    remote_fetcher_outdir: str | None = None
+    remote_fetcher_fence: Condition | None = None
+    remote_fetch_workload: dict[str, tuple[str, Condition]] = {}
 
     def __init__(
         self,
-        stream: Union[AnyStr, IO],
-        included_files: List[str],
-        stop_flag: Optional[StopFlagWrapper] = None,
-    ):
+        stream: AnyStr | IO[Any],
+        included_files: list[str],
+        stop_flag: StopFlagWrapper | None = None,
+    ) -> None:
         """ Constructor
 
         :param Union[AnyStr, IO] stream: input data
@@ -56,7 +53,7 @@ class FileIncludeLoader(yaml.SafeLoader):
         self.included_files = included_files
         self.stop_flag = stop_flag
 
-    def include_file(self, loader: yaml.Loader, node: yaml.Node) -> Any:
+    def include_file(self, loader: yaml.Loader, node: yaml.ScalarNode) -> Any:
         """ Constructs a yaml node from a separate file.
 
         :param yaml.Loader loader: YAML loader object
@@ -77,13 +74,13 @@ class FileIncludeLoader(yaml.SafeLoader):
             with open(filepath) as f:
                 self.included_files.append(filepath)
                 next_loader = partial(FileIncludeLoader, included_files=self.included_files)
-                return yaml.load(f, Loader=next_loader)
+                return yaml.load(f, Loader=next_loader)  # type: ignore[arg-type]
         except OSError:
             _, value, traceback = sys.exc_info()
             raise yaml.YAMLError(value).with_traceback(traceback)
 
     @classmethod
-    def include_remote(cls, url: str, stop_flag: Optional[StopFlagWrapper] = None) -> str:
+    def include_remote(cls, url: str, stop_flag: StopFlagWrapper | None = None) -> str:
         """ Load remote configuration data
 
         :param str url: resource url
@@ -91,22 +88,25 @@ class FileIncludeLoader(yaml.SafeLoader):
         """
         if cls.remote_fetcher is None or not cls.remote_fetcher.is_alive():
             logging.info('Setting up remote configuration fetcher thread')
-            cls.remote_fetcher_fence = Condition()
+            fence = Condition()
+            cls.remote_fetcher_fence = fence
             cls.remote_fetcher_outdir = tempfile.mkdtemp(prefix='pidtree-bcc-conf')
-            cls.remote_fetcher = Thread(
+            fetcher = Thread(
                 target=fetch_remote_configurations,
                 args=(
                     cls.REMOTE_FETCH_INTERVAL_SECONDS,
-                    cls.remote_fetcher_fence,
+                    fence,
                     cls.remote_fetch_workload,
                     stop_flag,
                 ),
                 daemon=True,
             )
-            FileIncludeLoader.remote_fetcher.start()
+            cls.remote_fetcher = fetcher
+            fetcher.start()
         logging.info(f'Loading remote configuration from {url}')
         ready = Condition()
         url_sha = hashlib.sha256(url.encode()).hexdigest()
+        assert cls.remote_fetcher_outdir is not None and cls.remote_fetcher_fence is not None
         output_path = os.path.join(cls.remote_fetcher_outdir, f'{url_sha}.yaml')
         cls.remote_fetch_workload[url] = (output_path, ready)
         with cls.remote_fetcher_fence:
@@ -117,22 +117,26 @@ class FileIncludeLoader(yaml.SafeLoader):
         return output_path
 
     @classmethod
-    def get_loader_instance(cls, stop_flag: Optional[StopFlagWrapper] = None) -> Tuple[partial, List[str]]:
+    def get_loader_instance(
+        cls,
+        stop_flag: StopFlagWrapper | None = None,
+    ) -> tuple[partial[FileIncludeLoader], list[str]]:
         """ Get loader and callback list of included files
 
         :param StopFlagWrapper stop_flag: signal for background threads to stop
         :return: loader and callback list of included files
         """
-        included_files = []
+        included_files: list[str] = []
         return partial(cls, included_files=included_files, stop_flag=stop_flag), included_files
 
     @classmethod
-    def cleanup(cls):
+    def cleanup(cls) -> None:
         """ Cleans eventual background configuration fetcher setup """
         if cls.remote_fetcher_fence:
             with cls.remote_fetcher_fence:
                 cls.remote_fetcher_fence.notify()
-            shutil.rmtree(cls.remote_fetcher_outdir, ignore_errors=True)
+            if cls.remote_fetcher_outdir:
+                shutil.rmtree(cls.remote_fetcher_outdir, ignore_errors=True)
         cls.remote_fetch_workload.clear()
 
 
@@ -140,9 +144,9 @@ class FileIncludeLoader(yaml.SafeLoader):
 def fetch_remote_configurations(
     interval: int,
     fence: Condition,
-    workload: Dict[str, Tuple[str, Condition]],
-    stop_flag: Optional[StopFlagWrapper] = None,
-):
+    workload: dict[str, tuple[str, Condition]],
+    stop_flag: StopFlagWrapper | None = None,
+) -> None:
     """ Periodically sync to disc remote configurations
 
     :param int interval: seconds to wait between each check
@@ -161,7 +165,7 @@ def fetch_remote_configurations(
             fence.wait(timeout=interval)
 
 
-def _fetch_remote_configuration_impl(url: str, output_path: str):
+def _fetch_remote_configuration_impl(url: str, output_path: str) -> None:
     """ Downloads remote configuration to file, if changed
     compared to current output path.
 

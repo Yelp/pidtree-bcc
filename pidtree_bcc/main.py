@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import argparse
 import logging
 import os
@@ -5,15 +7,15 @@ import select
 import signal
 import sys
 import time
+from collections.abc import Callable
 from functools import partial
 from multiprocessing import Process
 from multiprocessing import set_start_method
 from multiprocessing import SimpleQueue
 from threading import Thread
 from typing import Any
-from typing import Callable
-from typing import List
 from typing import TextIO
+from typing import TypeVar
 
 from staticconf.config import ConfigurationWatcher
 
@@ -30,6 +32,7 @@ EXIT_CODE = 0
 MAX_RESTARTS = 100
 HEALTH_CHECK_PERIOD_DEFAULT = 60  # seconds
 HANDLED_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+TRet = TypeVar('TRet')
 
 
 class RestartSignal(BaseException):
@@ -84,7 +87,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         '-v', '--version', action='version',
-        version='{} {}'.format(program_name, __version__),
+        version=f'{program_name} {__version__}',
     )
     args = parser.parse_args()
     if args.config is not None and not os.path.exists(args.config):
@@ -92,7 +95,7 @@ def parse_args() -> argparse.Namespace:
     return args
 
 
-def termination_handler(probe_workers: List[Process], signum: int, frame: Any):
+def termination_handler(probe_workers: list[Process], signum: int, frame: Any) -> None:
     """ Generic termination signal handler
 
     :param List[Process] probe_workers: list of probe processes
@@ -108,13 +111,13 @@ def termination_handler(probe_workers: List[Process], signum: int, frame: Any):
     sys.exit(EXIT_CODE)
 
 
-def deregister_signals(func: Callable):
+def deregister_signals(func: Callable[..., TRet]) -> Callable[..., TRet]:
     """ De-register signal handlers before invoking function
 
     :param Callable func: function to wrap
     :return: wrapped function
     """
-    def helper(*args, **kwargs):
+    def helper(*args: Any, **kwargs: Any) -> TRet:
         for s in HANDLED_SIGNALS:
             signal.signal(s, signal.SIG_DFL)
         return func(*args, **kwargs)
@@ -122,12 +125,12 @@ def deregister_signals(func: Callable):
 
 
 def health_and_config_watchdog(
-    probe_workers: List[Process],
+    probe_workers: list[Process],
     output_fh: TextIO,
     stop_flag: StopFlagWrapper,
-    config_watcher: ConfigurationWatcher = None,
+    config_watcher: ConfigurationWatcher | None = None,
     check_period: int = HEALTH_CHECK_PERIOD_DEFAULT,
-):
+) -> None:
     """ Check that probe processes are alive, output file is writable and monitor configuration changes
 
     :param List[Process] probe_workers: list of probe processes
@@ -146,20 +149,20 @@ def health_and_config_watchdog(
         if not all(worker.is_alive() for worker in probe_workers) or bad_fds:
             EXIT_CODE = 1
             msg = 'Broken output file' if bad_fds else 'Probe terminated unexpectedly'
-            logging.error('{}, exiting'.format(msg))
+            logging.error(f'{msg}, exiting')
             os.kill(os.getpid(), signal.SIGTERM)
             break
         if config_watcher:
             try:
                 config_watcher.reload_if_changed()
             except Exception as e:
-                logging.warning('Issue encountered in checking config changes, restarting: {}'.format(e))
+                logging.warning(f'Issue encountered in checking config changes, restarting: {e}')
                 self_restart()
 
 
-def main(args: argparse.Namespace):
+def main(args: argparse.Namespace) -> None:
     global EXIT_CODE
-    probe_workers = []
+    probe_workers: list[Process] = []
     stop_wrapper = StopFlagWrapper()
     logging.basicConfig(
         stream=sys.stderr,
@@ -176,7 +179,7 @@ def main(args: argparse.Namespace):
         stop_flag=stop_wrapper,
     )
     out = smart_open(args.output_file, mode='w')
-    output_queue = SimpleQueue()
+    output_queue: SimpleQueue[Any] = SimpleQueue()
     probes = load_probes(
         output_queue,
         args.extra_probe_path,
@@ -186,7 +189,7 @@ def main(args: argparse.Namespace):
     logging.info('Loaded probes: {}'.format(', '.join(probes)))
     if args.print_and_quit:
         for probe_name, probe in probes.items():
-            print('----- {} -----'.format(probe_name))
+            print(f'----- {probe_name} -----')
             print(probe.expanded_bpf_text)
             print('\n')
         sys.exit(0)
@@ -210,7 +213,7 @@ def main(args: argparse.Namespace):
     except Exception as e:
         # Terminate everything if something goes wrong
         EXIT_CODE = 1
-        logging.error('Encountered unexpected error: {}'.format(e))
+        logging.error(f'Encountered unexpected error: {e}')
         for worker in probe_workers:
             worker.terminate()
     sys.exit(EXIT_CODE)

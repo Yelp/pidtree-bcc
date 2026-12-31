@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from unittest.mock import call
 from unittest.mock import mock_open
 from unittest.mock import patch

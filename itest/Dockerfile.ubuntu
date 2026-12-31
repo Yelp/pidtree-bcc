@@ -1,5 +1,5 @@
 ARG     OS_RELEASE
-FROM    pidtree-docker-base-bcc-${OS_RELEASE}
+FROM    pidtree-docker-base-${OS_RELEASE}
 
 ARG     HOSTRELEASE
 # Second definition of OS_RELEASE because it gets lost after FROM statement

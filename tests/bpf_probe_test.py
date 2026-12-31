@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from pidtree_bcc.probes import BPFProbe
 
 

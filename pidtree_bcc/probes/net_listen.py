@@ -1,8 +1,11 @@
+from __future__ import annotations
+
 import inspect
 import socket
 import time
 import traceback
 from collections import namedtuple
+from collections.abc import Callable
 from itertools import chain
 from typing import Any
 
@@ -42,10 +45,11 @@ class NetListenProbe(BPFProbe):
     SUPPORTED_PROTOCOLS = ('udp', 'tcp')
     USES_DYNAMIC_FILTERS = True
 
-    def build_probe_config(self, probe_config: dict, hotswap_only: bool = False) -> dict:
+    def build_probe_config(self, probe_config: dict[str, Any], hotswap_only: bool = False) -> dict[str, Any]:
         config = super().build_probe_config(probe_config)
         config['net_namespace'] = get_network_namespace() if config['same_namespace_only'] else None
         self.net_namespace = config['net_namespace']
+        self.port_filter: Callable[[int], bool]
         self.filtering = NetFilter(config['filters'])
         if config['includeports']:
             includeports = set(map(int, config['includeports']))
@@ -68,7 +72,7 @@ class NetListenProbe(BPFProbe):
                 ))
         return config
 
-    def validate_config(self, config: dict):
+    def validate_config(self, config: dict[str, Any]) -> None:
         """ Checks if config values are valid """
         for proto in config.get('protocols', []):
             if proto not in self.SUPPORTED_PROTOCOLS:
@@ -77,7 +81,7 @@ class NetListenProbe(BPFProbe):
                     .format(proto, self.SUPPORTED_PROTOCOLS),
                 )
 
-    def enrich_event(self, event: Any) -> dict:
+    def enrich_event(self, event: Any) -> dict[str, Any]:
         """ Parses network "listen event" and adds process tree data
 
         :param Any event: BPF event
@@ -110,10 +114,10 @@ class NetListenProbe(BPFProbe):
         if not self.net_namespace:
             return False
         net_ns = get_network_namespace(pid)
-        return net_ns and net_ns != self.net_namespace
+        return bool(net_ns and net_ns != self.net_namespace)
 
     @never_crash
-    def _snapshot_worker(self, periodicity: int):
+    def _snapshot_worker(self, periodicity: int) -> None:
         """ Handler function for snapshot thread.
 
         :param int periodicity: how many seconds to wait between snapshots
@@ -122,8 +126,8 @@ class NetListenProbe(BPFProbe):
         while True:
             socket_stats = psutil.net_connections('inet4')
             for conn in socket_stats:
-                if not conn.pid:
-                    # filter out entries without associated PID
+                if not conn.pid or not conn.laddr:
+                    # filter out entries without associated PID or local address
                     continue
                 if self.log_tcp and conn.status == 'LISTEN':
                     protocol = socket.IPPROTO_TCP

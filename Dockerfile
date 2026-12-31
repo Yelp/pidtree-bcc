@@ -1,5 +1,5 @@
 ARG     OS_RELEASE=jammy
-FROM    pidtree-docker-base-bcc-${OS_RELEASE}
+FROM    pidtree-docker-base-${OS_RELEASE}
 
 # Build python environment
 WORKDIR /work

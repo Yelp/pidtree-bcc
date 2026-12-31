@@ -1,12 +1,15 @@
+from __future__ import annotations
+
 import os
 from functools import partial
+from typing import Any
 
 import staticconf
 
 from pidtree_bcc.plugins import BasePlugin
 
 
-def hosts_loader(filename: str) -> dict:
+def hosts_loader(filename: str) -> dict[str, str]:
     """ Loads host mapping file
 
     :param str filename: path to file
@@ -51,10 +54,10 @@ class Sourceipmap(BasePlugin):
 
     PROBE_SUPPORT = ('tcp_connect',)
 
-    def __init__(self, args: dict):
+    def __init__(self, args: dict[str, Any]) -> None:
         super().__init__(args)
-        self.hosts_dict = {}
-        self.config_watchers = []
+        self.hosts_dict: dict[str, str] = {}
+        self.config_watchers: list[staticconf.config.ConfigurationWatcher] = []
         self.attribute_key = args.get('attribute_key', 'source_host')
         for hostfile in args['hostfiles']:
             self.config_watchers.append(
@@ -62,9 +65,9 @@ class Sourceipmap(BasePlugin):
             )
         for config_watcher in self.config_watchers:
             config_watcher.config_loader()
-        self.config = staticconf.NamespaceReaders(__name__)
+        self.config = staticconf.NamespaceReaders(__name__)  # type: ignore[attr-defined]
 
-    def process(self, event: dict) -> dict:
+    def process(self, event: dict[str, Any]) -> dict[str, Any]:
         saddr = event.get('saddr', None)
         for config_watcher in self.config_watchers:
             config_watcher.reload_if_changed()
@@ -72,7 +75,7 @@ class Sourceipmap(BasePlugin):
             event[self.attribute_key] = self.config.read_string(saddr, '')
         return event
 
-    def validate_args(self, args: dict):
+    def validate_args(self, args: dict[str, Any]) -> None:
         hostfiles = args.get('hostfiles', None)
         if hostfiles is None:
             raise RuntimeError(

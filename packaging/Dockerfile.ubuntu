@@ -26,7 +26,7 @@ WORKDIR /work
 # we need to backpin system level six to force virtualenv to reinstall
 # a local copy when packaging, otherwise it won't be included in the .deb
 RUN     if grep jammy /etc/lsb-release; then \
-            pip3 install --force-reinstall six==1.15.0; \
+            pip3 install --force-reinstall six==1.17.0; \
         fi
 
 ADD     . /work

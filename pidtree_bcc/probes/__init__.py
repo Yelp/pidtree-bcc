@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import inspect
 import json
 import logging
@@ -5,6 +7,8 @@ import os.path
 import platform
 import re
 import time
+from collections.abc import Callable
+from collections.abc import Mapping
 from datetime import datetime
 from functools import lru_cache
 from itertools import chain
@@ -12,8 +16,6 @@ from multiprocessing import SimpleQueue
 from threading import Lock
 from threading import Thread
 from typing import Any
-from typing import Mapping
-from typing import Set
 
 from bcc import __version__ as bccversion
 from bcc import BPF
@@ -52,7 +54,7 @@ class BPFProbe:
     # stable or self-healing.
 
     # To be populated by `load_probes`
-    EXTRA_PLUGIN_PATH = None
+    EXTRA_PLUGIN_PATH: str | None = None
 
     # If set, it means that the probe implements network filtering with a BPF table
     # (not via Jinja-templated if statements)
@@ -67,11 +69,11 @@ class BPFProbe:
 
     def __init__(
         self,
-        output_queue: SimpleQueue,
-        probe_config: dict = None,
+        output_queue: SimpleQueue[Any],
+        probe_config: dict[str, Any] | None = None,
         lost_event_telemetry: int = -1,
-        config_change_queue: SimpleQueue = None,
-    ):
+        config_change_queue: SimpleQueue[Any] | None = None,
+    ) -> None:
         """ Constructor
 
         :param Queue output_queue: queue for event output
@@ -85,11 +87,12 @@ class BPFProbe:
                                          Set to <= 0 to disable.
         :param SimpleQueue config_change_queue: queue for passing configuration changes
         """
-        self.SIDECARS = []
+        self.SIDECARS: list[tuple[Callable[..., None], tuple[Any, ...]]] = []
         probe_config = probe_config if probe_config else {}
         self.output_queue = output_queue
         self.validate_config(probe_config)
         module_src = inspect.getsourcefile(type(self))
+        assert module_src is not None
         self.probe_name = os.path.basename(module_src).split('.')[0]
         self.plugins = load_plugins(
             probe_config.get('plugins', {}),
@@ -108,15 +111,15 @@ class BPFProbe:
         self.net_filter_mutex = Lock()
         if self.USES_DYNAMIC_FILTERS and config_change_queue:
             self.SIDECARS.append((self._poll_config_changes, (config_change_queue,)))
-        self.container_labels_filter = template_config.get('container_labels')
+        self.container_labels_filter: list[str] = template_config.get('container_labels') or []
         if self.container_labels_filter:
-            self.container_name_mapping = {}
-            self.container_idns_mapping = {}
+            self.container_name_mapping: dict[int, str] = {}
+            self.container_idns_mapping: dict[str, int] = {}
             self.SIDECARS.append((self._monitor_running_containers, tuple()))
         if self.USES_DYNAMIC_FILTERS and self.dns_filters:
             self.SIDECARS.append((self._poll_dns_changes, tuple()))
 
-    def build_probe_config(self, probe_config: dict, hotswap_only: bool = False) -> dict:
+    def build_probe_config(self, probe_config: dict[str, Any], hotswap_only: bool = False) -> dict[str, Any]:
         """ Load probe configuration values
 
         :param dict probe_config: probe configuration dictionary
@@ -171,7 +174,7 @@ class BPFProbe:
             or bccminor < 37 and ((kmajor == 6 and kminor > 12) or kmajor > 6)
         )
 
-    def _process_events(self, cpu: Any, data: Any, size: Any, from_bpf: bool = True):
+    def _process_events(self, cpu: Any, data: Any, size: Any, from_bpf: bool = True) -> None:
         """ BPF event callback
 
         :param Any cpu: unused arg required for callback
@@ -188,7 +191,7 @@ class BPFProbe:
             event = event_plugin.process(event)
         self.output_queue.put(json.dumps(event))
 
-    def _add_event_metadata(self, event: dict):
+    def _add_event_metadata(self, event: dict[str, Any]) -> None:
         """ Adds probe name and current ISO-format timestamp to event dictionary (in place)
 
         :param dict event: event dictionary
@@ -196,14 +199,14 @@ class BPFProbe:
         event['timestamp'] = datetime.utcnow().isoformat() + 'Z'
         event['probe'] = self.probe_name
 
-    def _lost_event_callback(self, lost_count: int):
+    def _lost_event_callback(self, lost_count: int) -> None:
         """ Method to be used as callback to count lost events
 
         :param int lost_count: number of events lost
         """
         self.lost_event_count += lost_count
 
-    def _poll_and_check_lost(self):
+    def _poll_and_check_lost(self) -> None:
         """ Simple wrapper method which outputs lost event telemetry while polling """
         self.bpf.perf_buffer_poll()
         self.lost_event_timer -= 1
@@ -214,7 +217,7 @@ class BPFProbe:
             self.output_queue.put(json.dumps(event))
 
     @never_crash
-    def _poll_config_changes(self, config_queue: SimpleQueue):
+    def _poll_config_changes(self, config_queue: SimpleQueue[Any]) -> None:
         """ Polls configuration changes from the dedicated queue and reloads filters when they happen
 
         :param SimpleQueue config_change_queue: queue for passing configuration changes
@@ -225,9 +228,9 @@ class BPFProbe:
             self.reload_filters()
 
     @never_crash
-    def _poll_dns_changes(self):
+    def _poll_dns_changes(self) -> None:
         """ Polls DNS checking if there were any resolution changes for DNS filters """
-        def __poller() -> Set[str]:
+        def __poller() -> set[str]:
             return set(chain.from_iterable(map(resolve_domain, self.dns_filters)))
         baseline = __poller()
         while True:
@@ -238,7 +241,7 @@ class BPFProbe:
                 baseline = current
 
     @never_crash
-    def _monitor_running_containers(self):
+    def _monitor_running_containers(self) -> None:
         """ Polls running containers, filtering by label to keep mntns filtering map updated """
         last_baseline = time.time()
         self._running_containers_baseline()
@@ -262,7 +265,7 @@ class BPFProbe:
             self.container_name_mapping[mntns_info.ns_id] = mntns_info.container_name
             self.container_idns_mapping[mntns_info.container_id] = mntns_info.ns_id
 
-    def _running_containers_baseline(self):
+    def _running_containers_baseline(self) -> None:
         """ Create baseline for monitored containers """
         ns_infos = list_container_mnt_namespaces(self.container_labels_filter)
         load_intset_into_map(
@@ -273,7 +276,7 @@ class BPFProbe:
         self.container_name_mapping.update({mntns_info.ns_id: mntns_info.container_name for mntns_info in ns_infos})
         self.container_idns_mapping.update({mntns_info.container_id: mntns_info.ns_id for mntns_info in ns_infos})
 
-    def reload_filters(self, is_init: bool = False):
+    def reload_filters(self, is_init: bool = False) -> None:
         """ Load filters
 
         :param bool is_init: Indicate this is the first time loading
@@ -284,7 +287,7 @@ class BPFProbe:
             load_filters_into_map(all_filters, self.bpf[self.NET_FILTER_MAP_NAME], not is_init)
             load_port_filters_into_map(*self.global_filters, self.bpf[self.PORT_FILTER_MAP_NAME], not is_init)
 
-    def start_polling(self):
+    def start_polling(self) -> None:
         """ Start infinite loop polling BPF events """
         self.bpf = BPF(
             text=self.expanded_bpf_text,
@@ -312,13 +315,13 @@ class BPFProbe:
         while True:
             poll_func()
 
-    def enrich_container_name(self, event: Any, formatted_event: dict) -> dict:
+    def enrich_container_name(self, event: Any, formatted_event: dict[str, Any]) -> dict[str, Any]:
         """ Updates in place event dict with name of container related to the event """
         if self.container_labels_filter:
             formatted_event['container_name'] = self.container_name_mapping.get(event.mntns_id, '')
         return formatted_event
 
-    def enrich_event(self, event: Any) -> dict:
+    def enrich_event(self, event: Any) -> dict[str, Any]:
         """ Transform raw BPF event data into dictionary,
         possibly adding more interesting data to it.
 
@@ -326,7 +329,7 @@ class BPFProbe:
         """
         raise NotImplementedError
 
-    def validate_config(self, config: dict):
+    def validate_config(self, config: dict[str, Any]) -> None:
         """ Overridable method to implement config validation.
         Should raise exceptions on errors.
 
@@ -336,9 +339,9 @@ class BPFProbe:
 
 
 def load_probes(
-    output_queue: SimpleQueue,
-    extra_probe_path: str = None,
-    extra_plugin_path: str = None,
+    output_queue: SimpleQueue[Any],
+    extra_probe_path: str | None = None,
+    extra_plugin_path: str | None = None,
     lost_event_telemetry: int = -1,
 ) -> Mapping[str, BPFProbe]:
     """ Find and load probe classes
@@ -354,7 +357,7 @@ def load_probes(
     packages = [p for p in (__package__, extra_probe_path) if p]
     return {
         probe_name: find_subclass(
-            ['{}.{}'.format(p, probe_name) for p in packages],
+            [f'{p}.{probe_name}' for p in packages],
             BPFProbe,
         )(output_queue, probe_config, lost_event_telemetry, conf_change_queue)
         for probe_name, probe_config, conf_change_queue in enumerate_probe_configs()

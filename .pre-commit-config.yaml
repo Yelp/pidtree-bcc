@@ -19,15 +19,17 @@ repos:
     rev: v2.0.4
     hooks:
     -   id: autopep8
+        language_version: python3.10
 -   repo: https://github.com/pycqa/flake8
-    rev: 7.3.0
+    rev: 7.4.1
     hooks:
     -   id: flake8
 -   repo: https://github.com/asottile/reorder_python_imports
-    rev: v3.16.0
+    rev: v3.17.0
     hooks:
     -   id: reorder-python-imports
         args: [
+            '--add-import', 'from __future__ import annotations',
             '--remove-import', 'from __future__ import absolute_import',
             '--remove-import', 'from __future__ import unicode_literals',
         ]
@@ -35,7 +37,7 @@ repos:
     rev: v3.21.2
     hooks:
     -   id: pyupgrade
-        args: [--py3-plus]
+        args: [--py310-plus]
 -   repo: https://github.com/asottile/add-trailing-comma
     rev: v4.0.0
     hooks:

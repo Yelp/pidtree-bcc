@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import pytest
 
 from pidtree_bcc.plugins import load_plugins
